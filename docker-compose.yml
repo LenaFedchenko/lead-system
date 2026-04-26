@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: leads_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: leads_db
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7
+    container_name: leads_redis
+    ports:
+      - "6379:6379"
+
+  landings:
+    build: .
+    container_name: landings_service
+    command: uvicorn landings.main:app --host 0.0.0.0 --port 8001 --reload
+    ports:
+      - "8001:8001"
+    volumes:
+      - .:/app
+    depends_on:
+      - postgres
+      - redis
+    env_file:
+      - .env
+
+  core:
+    build: .
+    container_name: core_service
+    command: uvicorn core.main:app --host 0.0.0.0 --port 8002 --reload
+    ports:
+      - "8002:8002"
+    volumes:
+      - .:/app
+    depends_on:
+      - postgres
+      - redis
+    env_file:
+      - .env
+  worker:
+    build: .
+    container_name: worker_service
+    command: python -m core.worker
+    volumes:
+      - .:/app
+    depends_on:
+      - postgres
+      - redis
+    env_file:
+      - .env
